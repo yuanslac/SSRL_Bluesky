@@ -6,16 +6,15 @@ A place to curate Bluesky-based workflows for beam line operation and data acqui
 # Repository structure
 
 Proposed directory structure:
-- One root-level directory for each beam line
-- Second-level directories for each experiment at the beam line
-- Third-level directories for every variation on the experiment
-- All code exists in the third-level directories
-
-Proposed code structure:
-- Include the main Bluesky orchestration script (this should be a Python script that defines a plan and a run engine, and then executes the plan with the run engine)
-- Ensure that any dependencies are also included
-- If a dependency is installed rather than included, list it in a requirements.txt file
-- Include a README file that explains the code and describes how to use it 
+- One root-level directory for each beam line: 
+    this should contain code that is generally useful 
+    for any experiment at the beam line, 
+    such as hardware initialization and motor controls.
+    Most experiments are probably executed from here.
+- Second-level directories for each type of experiment: 
+    this should contain code that is useful 
+    for any variation of a given experiment,
+    with a README file that explains how to use it.
 
 
 # Repository instructions
@@ -104,8 +103,6 @@ Check that everything has been staged with the `git status` command.
 or assign it to an administrator of the repository so that they can facilitate the review process.
 When the pull request has been reviewed and approved,
 it may be merged by the reviewer/admin or you can come back and finish the merge yourself.
-
-
 
 
 
