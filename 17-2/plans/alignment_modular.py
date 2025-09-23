@@ -12,20 +12,15 @@ from databroker import catalog
 from lmfit.models import GaussianModel, PseudoVoigtModel
 import matplotlib.pyplot as plt
 
-cat = catalog['my_catalog']
+#cat = catalog['my_catalog']
 
 # -------------------------------
 # 1. Configure monitor
 # -------------------------------
-def configure_monitor(monitor, count_time=0.1):
-    if hasattr(monitor, "count_time"):
-        monitor.count_time.put(count_time)
-    elif hasattr(monitor, "integration_time"):
-        monitor.integration_time.put(count_time)
 
 def configure_monitor(monitor, count_time=0.1):
     """Try to set the count/integration/dwell time for a monitor, if supported."""
-    fields = ['count_time', 'integration_time', 'preset_time', 'dwell_time', 'delay_time']
+    fields = ['count_time', 'integration_time', 'preset_time', 'dwell_time', 'delay_time', 'exposure_time', 'acquire_period']
     for field in fields:
         if hasattr(monitor, field):
             try:
@@ -36,6 +31,7 @@ def configure_monitor(monitor, count_time=0.1):
                 print(f"⚠️ Failed to set {field} on {monitor.name}: {e}")
     print(f"⚠️ No known timing field found on {monitor.name}")
 
+
 # -------------------------------
 # 2. Run scan (returns live plot)
 # -------------------------------
@@ -43,7 +39,7 @@ def run_monitor_scan(
     motor, start, stop, steps, monitor, count_time=0.1,
     relative=False, label=None, metadata=None
 ):
-    RE, _ = setup_runengine_with_databroker()
+    RE, cat = setup_runengine_with_databroker()
     x_field, y_field = motor.name, monitor.name
     label = label or f"{y_field} vs {x_field}"
 
@@ -64,8 +60,10 @@ def run_monitor_scan(
     })
 
     plan = rel_scan if relative else scan
+    print(monitor, motor, start, stop, steps, md)
     RE(plan([monitor], motor, start, stop, steps), md)
 
+    scan_num = RE.md['scan_id']
     return live_plot
 
 

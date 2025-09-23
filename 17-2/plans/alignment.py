@@ -14,8 +14,7 @@ from lmfit.models import GaussianModel, PseudoVoigtModel
 from ophyd import Device
 from bluesky.utils import short_uid
 
-cat = catalog['my_catalog']
-
+#cat = catalog['my_catalog']
 
 @run_decorator()
 def scan_monitor_vs_motor(
@@ -33,7 +32,7 @@ def scan_monitor_vs_motor(
     model_type: str = "gaussian",
 ):
     """Scan monitor vs motor with stats, fit, and optional move-to-peak/com"""
-    RE, _ = setup_runengine_with_databroker()
+    RE, cat = setup_runengine_with_databroker()
     x_field, y_field = motor.name, monitor.name
     label = label or f"{y_field} vs {x_field}"
 
