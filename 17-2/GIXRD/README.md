@@ -21,9 +21,13 @@ This project provides a modular, extensible Bluesky-based framework for automati
 ## 📁 Project Structure
 
 config/       # Detector, motor, counter, and RunEngine configuration
+
 plans/        # Scans, alignment, and automation plans
+
 utils/        # Logging, plotting, ROI GUI tools
+
 docs/         # Usage examples and setup instructions
+
 notebooks/    # Jupyter workflow templates
 
 ---
@@ -43,40 +47,37 @@ pip install -r requirements.txt
 
 Start IPython:
 
+```
 from plans.sequence import FlashGIXRDSequence
 seq = FlashGIXRDSequence(nframes=500, frame_time=0.002)
 seq.run()
-
+```
 
 📊 Example Outputs
-	•	gixrd_flash_summary.csv: alignment positions, scan metadata
-	•	roi_stats_burst_YYYYMMDD.csv: burst-mode ROI signal over time
-	•	PNG plots of flash-induced transients
+- gixrd_flash_summary.csv: alignment positions, scan metadata
+- roi_stats_burst_YYYYMMDD.csv: burst-mode ROI signal over time
+- PNG plots of flash-induced transients
 
 ⸻
 
 📚 Documentation
 
 See docs/USAGE.md for examples of:
-	•	Manual alignment scans
-	•	Running burst and post-burst scans
-	•	Plotting and interpreting ROI data
+- Manual alignment scans
+- Running burst and post-burst scans
+- Plotting and interpreting ROI data
 
 ⸻
 
 🧠 Requirements
-	•	Python 3.8–3.11
-	•	Bluesky
-	•	Ophyd, Databroker, Matplotlib, SciPy, Pandas
+- Python 3.8–3.11
+- Bluesky
+- Ophyd, Databroker, Matplotlib, SciPy, Pandas
 
 ⸻
 
 🧪 Tested On
-	•	Simulated EPICS motors and detectors
-	•	NSLS-II–style Eiger setup with areaDetector
+- Simulated EPICS motors and detectors
+- NSLS-II–style Eiger setup with areaDetector
 
-⸻
 
-📬 License
-
-MIT License. Open to contributions and adaptation for other beamlines.
