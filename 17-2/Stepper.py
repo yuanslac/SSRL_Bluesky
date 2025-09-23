@@ -31,32 +31,36 @@ class StepperEpicsMotor(EpicsMotor):
     motor_done_move = Cpt(Signal, value=1)          # faked .DMOV
 
     def move(self, position, wait=True, timeout=10, **kwargs):
+
         # Remove unsupported kwarg from bluesky
         kwargs.pop('moved_cb', None)
-
-        # Start move
+        # Set the target position as the user_setpoint 
         self.user_setpoint.put(position, **kwargs)
 
+        # Define function to monitor position
+        # and set status when finished or errored
         status = Status()
-
         def watch_position():
             start = time.time()
-            _timeout = timeout or  10  # Ensure timeout is a float
+            _timeout = float(timeout or 10)
             while True:
                 current = self.readback.get()
                 if abs(current - position) < 0.01:
                     status.set_finished()
                     break
                 if time.time() - start > _timeout:
-                    status.set_exception(TimeoutError(
-                        f"Stepper failed to reach {position} in {timeout}s. RBV={current}"
+                    msg = f"Stepper failed to reach {position}" \
+                            + f" in {timeout}s, RBV={current}"
+                    status.set_exception(TimeoutError(msg))
                     ))
                     break
                 time.sleep(0.1)
 
+        # start the move
         threading.Thread(target=watch_position, daemon=True).start()
-
+        # wait until status indicates completion or error
         if wait:
             status.wait(timeout=timeout)
+
         return status
 

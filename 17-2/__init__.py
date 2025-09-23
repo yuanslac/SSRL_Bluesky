@@ -1,10 +1,11 @@
 """
 This module contains initialization scripts for beam line 17-2 hardware
 """
-from Devices.Detectors.Counters import BeamlineCounters
-from Devices.Detectors.Eiger import MyEigerDetector
-from Devices.Motors.Stepper import StepperEpicsMotor
 from ophyd import EpicsMotor
+
+from Counters import BeamlineCounters
+from Eiger import MyEigerDetector
+from Stepper import StepperEpicsMotor
 
 def init_BL172_counters(counters_prefix='BL17-2:'):
 
