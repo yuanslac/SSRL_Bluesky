@@ -4,23 +4,23 @@ from bluesky.callbacks import CallbackBase
 from bluesky.callbacks.tiled_writer import TiledWriter
 from bluesky.callbacks.best_effort import BestEffortCallback
 from bluesky.callbacks.broker import LiveImage
+from tiled.client import from_uri
 
 def setup_runengine_with_databroker():
     RE = RunEngine()
     bec = BestEffortCallback()
     RE.subscribe(bec)
-    # Temporary 
-    return RE
+    catalog_client = None
     try:
-        from tiled.client import from_uri
-        client = from_uri("http://localhost:8000", api_key="3175584d66321e4c3baf04d6b15a0cac5c6a6047")
-        print("✅ Connected to Tiled native catalog at /")
-        tw = TiledWriter(client)
+        catalog_client = from_uri("http://localhost:8000", api_key="3175584d66321e4c3baf04d6b15a0cac5c6a6047")
+        print("Connected to Tiled native catalog at http://localhost:8000")
+        tw = TiledWriter(catalog_client)
         RE.subscribe(tw)
-        return RE, client
+        return RE, catalog_client
     except Exception as e:
-        print(f"⚠️ Could not connect to Tiled server: {e}")
-        raise RuntimeError("No working data catalog could be established. Tiled server must be running.") from e
+        warnings.warn(f"Could not connect to Tiled server: {e}")
+        #raise RuntimeError("No working data catalog could be established. Tiled server must be running.") from e
+    return RE, catalog_client
 
 class LiveStatsPlot(CallbackBase):
     def __init__(self, y_field, x_field='motor', label="Live Stats"):
