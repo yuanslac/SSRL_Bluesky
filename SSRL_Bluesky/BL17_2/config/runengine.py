@@ -1,26 +1,41 @@
+import pathlib
+
 from matplotlib import pyplot as plt
 from bluesky import RunEngine
 from bluesky.callbacks import CallbackBase
 from bluesky.callbacks.tiled_writer import TiledWriter
 from bluesky.callbacks.best_effort import BestEffortCallback
 from bluesky.callbacks.broker import LiveImage
+from tiled.client import from_uri
+from apstools.callbacks import NXWriter
 
-def setup_runengine_with_databroker():
+def setup_runengine_with_callback():
     RE = RunEngine()
     bec = BestEffortCallback()
     RE.subscribe(bec)
-    # Temporary 
     return RE
+
+def subscribe_tiled_to_runengine(RE,tiled_uri,tiled_api_key):
     try:
-        from tiled.client import from_uri
-        client = from_uri("http://localhost:8000", api_key="3175584d66321e4c3baf04d6b15a0cac5c6a6047")
-        print("✅ Connected to Tiled native catalog at /")
-        tw = TiledWriter(client)
+        #catalog_client = from_uri("http://localhost:8000", api_key="3175584d66321e4c3baf04d6b15a0cac5c6a6047")
+        catalog_client = from_uri(
+            tiled_uri, 
+            api_key=tiled_api_key
+        )
+        print("Connected to Tiled native catalog at {}".format(tiled_uri))
+        tw = TiledWriter(catalog_client)
         RE.subscribe(tw)
-        return RE, client
+        return catalog_client
     except Exception as e:
-        print(f"⚠️ Could not connect to Tiled server: {e}")
         raise RuntimeError("No working data catalog could be established. Tiled server must be running.") from e
+
+def subscribe_nxwriter_to_runengine(RE,h5_path):
+    h5_file = pathlib.Path(h5_path)
+    nxwriter = NXWriter()
+    RE.subscribe(nxwriter.receiver)
+    nxwriter.file_name = str(h5_file)
+    nxwriter.warn_on_missing_content = False
+    return nxwriter
 
 class LiveStatsPlot(CallbackBase):
     def __init__(self, y_field, x_field='motor', label="Live Stats"):
