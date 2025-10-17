@@ -1,21 +1,37 @@
 # SSRL_Bluesky
 
-A place to curate Bluesky-based workflows for beam line operation and data acquisition at SSRL.
+A place to curate Bluesky-based workflows 
+for beam line operation and data acquisition at SSRL.
 
 Free and open-source. See attached 3-clause BSD-like license.
 
 
 # Repository structure
 
-- One root-level directory for each beam line:
-    this should contain code that is generally useful
-    for any experiment at the beam line, 
-    such as hardware initialization and motor controls.
-    Most experiments are probably executed from here.
+Root directory contains: 
+ - LICENSE
+ - README
+ - requirements.txt for SSRL_Bluesky package dependencies 
+ - setup.py for installing the SSRL_Bluesky package with pip
+ - SSRL_Bluesky Python package code directory 
 
-- Second-level directories for each type of experiment: 
-    this should contain code that runs or supports a given experiment,
-    with a README file that explains how to use it.
+# SSRL_Bluesky Python package structure
+
+- Directories for general-use code:
+    (mostly generic interfaces for detectors, counters, and motors)
+
+- One directory for each beam line:
+    these should contain whatever code is used
+    to orchestrate measurements at the beam line,
+    ideally relying on (and contributing back to)
+    the generic interfaces in the parent directory.
+    These projects are structured according to the preferences
+    of the beam line staff that develop them.
+    Each project should include a README 
+    that describes usage in detail,
+    as well as a requirements.txt that 
+    installs sufficient dependencies to run
+    all of the plans for the beam line. 
 
 
 # Repository instructions
