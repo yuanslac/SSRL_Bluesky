@@ -1,0 +1,13 @@
+numpy
+scipy
+pandas
+bluesky
+ophyd
+databroker
+matplotlib
+pyqt5
+ipython
+pyepics
+jupyter
+notebook
+ipykernel
