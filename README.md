@@ -141,6 +141,12 @@ Root directory contains:
         $ python3 -m venv venv_bluesky
         $ source ./venv_bluesky/bin/activate
 
+    As you continue to use this repository,
+    make sure to active the virtual environment,
+    especially when installing Python libraries.
+    The virtual environment will isolate your system Python libraries
+    to protect them from unintentional changes.
+
 5.  Install Bluesky and supporting tools.
     This section mostly follows the Bluesky tutorial procedure at
     https://blueskyproject.io/bluesky/main/tutorial.html.
