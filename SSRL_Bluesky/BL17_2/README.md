@@ -56,18 +56,19 @@ located at SSRL_Bluesky/BL17_2/tiled/tiled_server_config_postgres_test.yml.
 Bluesky plans with NXWriter and postgres-backed Tiled subscriptions should now work.
 
 For a quick look into a NeXus-formatted output,
-use SSRL_Bluesky.BL17_2.nexus_tools.inspect_nexus_tree:
+use utils.nexus_tools.inspect_nexus_tree:
 
     $ python
-    >>> from nexus_tools import inspect_nexus_tree
-    >>> inspect_nexus_tree('/home/lenson/data/nxwriter.h5')
+    >>> from SSRL_Bluesky.BL17_2.utils.nexus_tools import inspect_nexus_tree
+    >>> inspect_nexus_tree('/path/to/nxwriter.h5')
 
 For many possible operations on a NeXus-formatted file,
 see the nexusformat/NeXpy documentation:
 https://nexpy.github.io/nexpy/pythonshell.html
 
 A GUI with built-in high-level functions is also available in NeXpy.
-Assuming it is installed (pip install nexpy):
+Assuming it is installed (pip install nexpy),
+it is easily invoked at the command line:
 
     $ nexpy
 
@@ -80,10 +81,24 @@ one way is to open a web browser and enter the URL at which tiled is running
 For a Tiled server running at this URL, a simple file content browser can be found at
 http://localhost:8000/ui/browse.
 
-Another way to inspect the postgreSQL content is through psycopg2,
-as implemented in postgres_tools.py (TODO):
+Another way to inspect the postgreSQL content is through psycopg2.
+To install psycopg2, first install libpq-dev, then install it with pip:
+
+    $ sudo apt install libpq-dev
+    $ pip install psycopg2
+
+Database inspection is implemented in utils/tiled_tools.py (TODO):
 
     $ python
-    >>> from postgres_tools import inspect_tiled_db
-    >>> inspect_tiled_db(dbname='catalog', user='postgres', password='dbpassword', host='localhost:5432')
+    >>> from SSRL_Bluesky.BL17_2.utils.tiled_tools import inspect_postgres_tables
+    >>> inspect_postgres_tables(dbname='catalog')
+    >>> inspect_postgres_tables(dbname='tabular')
 
+Alternatively, the Tiled Python client can be used:
+
+    $ python
+    >>> from SSRL_Bluesky.BL17_2.utils.tiled_tools import inspect_tiled_tree
+    >>> inspect_tiled_tree(tiled_uri='http://localhost:8000')
+
+For more instructions about using the Python client, see the Tiled documentation:
+https://blueskyproject.io/tiled/tutorials/navigation.html
