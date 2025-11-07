@@ -1,0 +1,369 @@
+def get_eiger_config '{
+    p "\nname_pattern = " EIGER_full_prefix
+    p "data_directory = " EIGER_folder 
+        
+    p "\ncount_time = " image_par(unit, "count_time")
+    p "frame_time = " image_par(unit, "frame_time")
+    
+    p "\nimages = " image_par(unit, "nimages")
+    p "images_per_file = " image_par(unit, "nimages_per_file")
+    
+    p "\ntrigger = " image_par(unit, "trigger_mode")
+    p "ntriggers = " image_par(unit, "ntrigger")
+    
+    p ""
+    _eiger_show_savemode
+}'
+
+
+def eiger_set_fname(fname) '{
+    image_par(unit, "name_pattern", fname)
+    _eiger_wait_ready()
+    
+    # p "\nname_pattern = " image_par(unit, "name_pattern")
+
+    # change eiger prefixes for correct data transfer
+    EIGER_prefix = fname
+    EIGER_full_prefix = fname
+    _eiger_wait_ready()
+}'
+
+
+def eiger_set_dir(dir) '{
+    if (dir == 0) { 
+        dir = image_par(unit, "data_directory")
+    }
+
+    image_par(unit, "data_directory", dir)
+    _eiger_wait_ready()
+    
+    # p "data_directory = " image_par(unit, "data_directory")
+
+    # change eiger prefixes for correct data transfer
+    EIGER_folder = dir
+    _eiger_wait_ready()
+}'
+
+
+def eiger_set_acqtime(acqtime) '{
+    if (acqtime == 0) { 
+        acqtime = image_par(unit, "frame_time")
+    }
+
+    image_par(unit, "count_time", acqtime)
+    _eiger_wait_ready()
+    
+    # p "count_time = " image_par(unit, "count_time")
+
+    image_par(unit, "frame_time", acqtime)
+    _eiger_wait_ready()
+    
+    # p "frame_time = " image_par(unit, "frame_time")
+}'
+
+
+def eiger_set_exptime(exptime) '{
+    if (exptime == 0) { 
+        exptime = image_par(unit, "count_time")
+    }
+
+    image_par(unit, "count_time", exptime)
+    _eiger_wait_ready()
+}'
+
+
+def eiger_set_frametime(frametime) '{
+    if (frametime == 0) { 
+        frametime = image_par(unit, "frame_time")
+    }
+
+    image_par(unit, "frame_time", frametime)
+    _eiger_wait_ready()
+}'
+
+
+def eiger_set_nimages(nimages) '{
+    if (nimages == 0) { 
+        nimages = image_par(unit, "nimages")
+    }
+
+    image_par(unit, "nimages", nimages)
+    _eiger_wait_ready()
+
+    # p "\nimages = " image_par(unit, "nimages")
+}'
+
+
+def eiger_set_nimages_per_file(nimages_per_file) '{
+    if (nimages_per_file == 0) { 
+        nimages = 1000
+    }
+
+    image_par(unit, "nimages_per_file", nimages_per_file)
+    _eiger_wait_ready()
+
+    # p "\nimages_per_file = " image_par(unit, "nimages_per_file")
+}'
+
+
+def eiger_set_trigger_mode(trigger_mode) '{
+    image_par(unit, "trigger_mode", trigger_mode)
+    _eiger_wait_ready()
+
+    # p "trigger_mode = " image_par(unit, "trigger_mode")
+}'
+
+
+def eiger_set_ntrigger(ntrigger) '{
+    # if (ntrigger == 1) {ntrigger = 2} 
+    if (ntrigger == 0) { 
+        ntrigger = 1
+    }
+
+    image_par(unit, "ntrigger", ntrigger)
+    _eiger_wait_ready()
+
+    # p "ntrigger = " image_par(unit, "ntrigger")
+}'
+
+
+def eiger_arm '{
+    printf("\n\nArming... ")
+ 
+    image_par(unit, "arm")
+    _eiger_wait_ready()
+ 
+    trigger_mode = image_par(unit, "trigger_mode")
+
+    # "trigger_mode = " image_par(unit, "trigger_mode")
+    printf("Armed (Trigger Mode - %s)\n", trigger_mode)   
+}'
+
+
+def eiger_trigger(wait_for_input, wait_till_finished) '{
+    acqtime = image_par(unit, "frame_time")
+    nimages = image_par(unit, "nimages")
+    ntrigger = image_par(unit, "ntrigger")
+
+    if (wait_for_input != 0) {
+        input("Hit any key to trigger...")
+        printf("\n")
+    }
+    
+    sopen
+    sleep(0.2)
+    #printf("\nTriggered. Collecting %d images (%.3f sec/frame)... ", nimages, acqtime)   
+    printf("Collecting %d images with %f acquisition time and %d triggers\n", nimages, acqtime, ntrigger)
+    if (image_par(unit, "trigger_mode") == "exts") {
+        trigger_on
+    }
+    else {
+        image_par(unit, "trigger")
+    }
+    
+    if (wait_till_finished == 0) {
+        sleep(acqtime*nimages+1)
+        _eiger_wait_ready()
+        printf("Finished collecting\n\n")
+    }
+}'
+
+def eiger_disarm '{
+    sclose
+    printf("Disarming... ")
+
+    image_par(unit, "cancel")
+    _eiger_wait_ready()
+    image_par(unit, "disarm")
+    _eiger_wait_ready()
+
+    printf("Disarmed\n\n")
+}'
+
+
+def eiger_transfer_last '{
+    eiger_transfer
+    _eiger_wait_ready()
+    sleep(2)
+}'
+
+
+def eiger_reset(initialize) '{
+    if (initialize == "True"){
+        printf("Reinitializing Detector...")
+        image_par(unit, "initialize")
+        _eiger_wait_ready()
+    }
+    reconfig
+    sleep(5)
+    _eiger_wait_ready()
+}'
+
+
+def ready_detector(fname, dir, exptime, frametime, nimages, trigger_mode, ntrigger, savemode)'{
+    # Set the file and folder names
+    eiger_set_fname(fname)
+    eiger_set_dir(dir)
+    
+    # Set the count time, nimages and ntrigger
+    #eiger_set_acqtime(acqtime)
+    eiger_set_exptime(exptime)
+    eiger_set_frametime(frametime)
+    eiger_set_nimages(nimages)
+    eiger_set_trigger_mode(trigger_mode)
+    eiger_set_ntrigger(ntrigger)
+    
+    # Set save mode
+    if (savemode != 0) {
+        eiger_set_savemode(savemode)
+    }
+    
+    # Print the configuration
+    p "" 
+    get_eiger_config
+    
+}'
+
+
+def arm_and_trigger(wait_for_input, wait_till_finished)'{
+    # arm
+    eiger_arm
+    
+    # trigger
+    eiger_trigger(wait_for_input, wait_till_finished)
+
+    # disarm    
+    eiger_disarm
+    
+    #transfer_data
+    eiger_transfer_last
+
+    # Set back to default values
+    # image_par(unit, "nimages", 1)
+    # _eiger_wait_ready()
+
+    # image_par(unit, "ntrigger", 1)
+    # _eiger_wait_ready()
+}'
+
+
+
+def enewfile(fname, scan_no) '{
+    newfile_f(fname, scan_no)
+    eiger_set_fname(fname)
+    eiger_set_dir(CWD)
+}'
+
+
+#def eiger_acquire(fname, dir, acqtime, nimages, ntrigger, savemode) '{
+ def eiger_acquire( fname, dir, exptime, frametime, nimages, trigger_mode, ntrigger, savemode, wait_for_input)'{
+    # Set all the configuration
+    ready_detector(fname, dir, exptime, frametime, nimages, trigger_mode, ntrigger, savemode)
+    
+    # Trigger and acquire
+    arm_and_trigger(wait_for_input)
+}'
+
+
+def estart '{
+    global EIGER_nimages, EIGER_acqtime, EIGER_trigger_mode, EIGER_ntrigger
+    
+    if ($# == 0) 
+        cnt_time = 0.5
+    else
+        cnt_time = $1
+  
+    # Save current configuration      
+    # fname = EIGER_full_prefix
+    # dir = EIGER_folder
+    savemode = EIGER_savemode
+    EIGER_acqtime = image_par(unit, "frame_time")
+    EIGER_nimages = image_par(unit, "nimages")
+    EIGER_trigger_mode = image_par(unit, "trigger_mode")
+    EIGER_ntrigger = image_par(unit, "ntrigger")
+        
+    # Disable file saving
+    eiger_savemode off
+
+    # Prepare dummy scan name
+    # ready_detector("eiger_start", HOME, cnt_time, 1000, 1, "off")
+    eiger_set_acqtime(cnt_time)
+    eiger_set_nimages(100000)
+    eiger_set_trigger_mode("ints")
+    eiger_set_ntrigger(1)
+  
+    # arm
+    eiger_arm
+    
+    # trigger
+    eiger_trigger(0, 1) # ("False", "False")
+    
+    # Set rootname and folder back
+    # EIGER_prefix = fname
+    # EIGER_full_prefix = fname
+    # EIGER_folder = dir
+    EIGER_savemode = savemode
+}'
+
+
+def estop '{
+    eiger_disarm
+    
+    _eiger_sync_savemode()
+    eiger_set_acqtime(EIGER_acqtime)
+    #eiger_set_nimages(EIGER_nimages)
+    eiger_set_nimages(1)
+    eiger_set_trigger_mode(EIGER_trigger_mode)
+    eiger_set_ntrigger(EIGER_ntrigger)
+    
+    get_eiger_config
+}'
+
+
+def eigerburst_ext(fname, dir, exptime, frametime, delay, nimages, trigger_mode, ntrigger, savemode)'{
+    # filenm = sprintf("%s_%s_.tiff", name, now)
+    ready_detector(fname, dir, exptime, frametime, nimages, trigger_mode, ntrigger, savemode)
+    
+    sleep(1)
+    eiger_arm
+    sleep(4)
+
+    epics_put("MSD_DelayGen:delay_CD", delay)
+    printf("\n\nDelay set to %.5f\n\n", delay)
+
+    trigger_off
+    input("Press ENTER to trigger...")
+
+    
+    abs ins 0000
+    sopen
+    sleep(0.5)
+
+    trigger_on
+    sleep(nimages*frametime + 2)
+
+    sclose
+    sleep(2)
+    
+    eiger_disarm
+
+    print("\n")
+    eiger_transfer
+    trigger_off
+}'
+
+
+# Just a little upgrade
+def lup '{
+	if ($# != 5) {
+		eprint "Usage:  lup motor relative_start relative_finish intervals time"
+		exit
+	} 
+   
+    if (PD_COUNTER == 1) {
+        pstop
+    }
+    sleep(2.5)
+	dscan $1 $2 $3 $4 $5
+	where
+}'

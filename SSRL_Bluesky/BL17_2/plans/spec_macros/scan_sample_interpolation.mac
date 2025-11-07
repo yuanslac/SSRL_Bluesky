@@ -1,0 +1,196 @@
+# **** On restarting SPEC ****
+# cd data
+# qdo /msd_data/b_thampy/macros/cenpiccurs.mac
+# qdo /msd_data/b_thampy/macros/macros_minimum.mac
+# Start Spectre (from desktop shortcut)
+
+# cd Baniecki_Oct2025
+# qdo /msd_data/b_thampy/bl11-3/Baniecki_Oct2025/macros/scan_sample_interpolation.mac
+
+# Set all parameters
+user_account = "b_thampy"
+user_folder = "Baniecki_Oct2025/Combi_interp"
+sample_name = "Combi_31_506V_100us"  # NO SPACES, DO NOT START WITH NUMBERS
+
+# Sample positions
+samz_cen = -8.3
+
+# This determines what end points are used for interpolation
+interpolate_size = 8
+
+# This determines the range of the samz scan and number of points 
+sample_size = 10
+npts = 30
+ct_time = 20
+
+nframes = 1  # Don't need to change this
+
+# th_start and th_stop to be fixed here
+th_start = 0.20
+th_stop = 0.22
+th_step_size = 0.01
+
+
+# Check if folder exists else create and enter
+if (file_info(sprintf("/msd_data/%s/bl11-3/%s", user_account, user_folder))){
+    
+    p "This foldername already exists. If sample names are the same, previous data will be overwritten." 
+    user_input = input("Are you sure you want to proceed (Type Y or N): ")
+    if (user_input == "n" || user_input == "N" || user_input == "NO" || user_input == "no" || user_input == "No"){
+        p "Please change the sample name and rerun the macro." 
+        exit
+    } 
+}
+eval(sprintf("u mkdir -p /msd_data/%s/bl11-3/%s", user_account, user_folder))
+eval(sprintf('cd /msd_data/%s/bl11-3/%s', user_account, user_folder))
+# eval(sprintf('newfile %s', sample_name))
+
+
+def half_cut_scans(fname, samz_val) '{
+    printf("\n\n***** Starting half cut scans ****** \n")
+    
+    newfile_f(fname_align, align_SCAN_N)
+    plotselect bs
+    
+    # Move to position where we get half cut values
+    umv samz samz_val
+    
+    # Zero everything
+    printf("\n\nMoving to th 0\n")
+    umv th 0 
+    
+    # Do samy scan ## added by SR
+    eprintf("\nDoing finer samy scan\n")
+    sopen; lup samy -0.25 0.25 50 0.2; sclose
+    cen
+    
+    # Do a th scan and move to peak
+    eprintf("\nDoing wide eta scan\n")
+    sopen; lup th -1.0 1.0 30 0.2; sclose
+    pic
+    
+    # Do samy scan
+    eprintf("\nDoing finer samy scan\n")
+    sopen; lup samy -0.25 0.25 50 0.2; sclose
+    cen
+
+
+    # Repeat finer th scan
+    eprintf("\nDoing finer th scan\n")
+    sopen; lup th -0.5 0.5 30 0.2; sclose
+    pic
+    
+    # Repeat finer samy scan
+    eprintf("\nDoing final samy scan\n")
+    sopen; lup samy -0.1 0.1 40 0.2; sclose
+    cen
+    
+    set th 0
+    eprintf("\n Sample Half Cut Scans Complete \n")
+    align_SCAN_N = SCAN_N
+}'
+
+
+# Half cut sample scans in the center and at two ends of sample. interpolate to find half cut hy and halpha values for all points along sample
+# This is done by taking a scan at each end of the sample, then interpolating the values in between.
+# ************************** Half Cut Sample Scans **************************
+global samz_right 
+global samz_left
+global samy_left
+global samy_right
+global th_left
+global th_right
+global samy_interp
+global th_interp
+
+def get_end_positions(fname_align, samz_cen, size) {
+    # Move to the one end of sample (samz_cen - sample_size/2) and get half cut positions
+    samz_val = samz_cen - size/2.
+    half_cut_scans(fname_align, samz_val)
+    samz_left = A[samz]
+    samy_left = A[samy]
+    th_left = dial(th, A[th])   # Save dial value because th is reset regularly
+    printf("\n samz_left: %f, samy_left: %f for th_left: %f\n", samz_left, samy_left, th_left)
+
+    # input("One end done! Press a key to continue... ")
+
+    # Move to the other end of sample (samz_cen + sample_size/2) and get half cut positions
+    samz_val = samz_cen + size/2.
+    half_cut_scans(fname_align, samz_val)
+    samz_right = A[samz]
+    samy_right = A[samy]
+    th_right = dial(th, A[th])   # Save dial value because th is reset regularly
+    printf("\n samz_right: %f, samy_right: %f for th_right: %f\n", samz_right, samy_right, th_right)
+
+    # input("Both ends done! Press a key to continue... ")
+}
+
+
+
+def interpolate_samy_th(samz_val) {
+    # Interpolate hy and halpha values based on sfpx position
+    samy_interp = samy_left + (samy_right - samy_left) / (samz_right - samz_left) * (samz_val - samz_left) 
+    th_interp = th_left + (th_right - th_left) / (samz_right - samz_left) * (samz_val - samz_left)
+    printf("\nInterpolated hy: %f, th: %f for samz: %f\n", samy_interp, th_interp, samz_val)
+}
+
+
+
+def scan_across_sample(fname, samz_start, samz_stop, npts, nframes) {
+    mar bckgrd  # Collect BG at regular intervals
+    
+    step_size = (samz_stop - samz_start) / (npts - 1)
+    for (samz_val = samz_start; samz_val <= samz_stop+0.0001; samz_val += step_size) {
+        umv samz samz_val
+        
+        # adding samz position to file name 
+        samz_val_print = int(samz_val * 1000)
+        fname_after = sprintf("%s_samz%dum", fname, samz_val_print)
+        #enewfile(fname_after)
+        
+        # Get samy and th values for the current samz position from the interpolated values
+        interpolate_samy_th(samz_val)
+        printf("\nMoving to interpolated values samy: %f, th: %f for samz: %f\n", samy_interp, th_interp, samz_val)
+        umv samy samy_interp
+        umvd th th_interp  # this moves the dial value
+        set th 0 # reset user value of th to 0
+
+        printf("\n\nCurrent values [samy: %f, th: %f]\n", A[samy], A[th])
+
+        MAR_FILEROOT = sprintf("/msd_data/%s/bl11-3/%s/%s_%dsamz", user_account, user_folder, sample_name, int(A[samz]*1000))
+        MAR_JOB_INDEX = 1
+
+        # input("Catch your breath! Press a key to continue... ")
+           
+        # Do a quick th scan
+        for (th_val = th_start; th_val <= th_stop+0.0001; th_val += th_step_size) {
+            umv th th_val
+
+            # Below loop is only needed if collecting multiple frames at one point
+            for (frames = 1; frames <= nframes ; frames++) {
+                # MAR_FILEROOT = sprintf("/msd_data/%s/bl11-3/%s/%s/%s_%dsamz_%dmdeg", user_account, user_folder, sample_name, sample_name, int(A[samz]*1000), int(A[th]*1000))
+                # MAR_FILEROOT = sprintf("/msd_data/%s/bl11-3/%s/%s_%dsamz_%dmdeg", user_account, user_folder, sample_name, int(A[samz]*1000), int(A[th]*1000))
+                # MAR_JOB_INDEX = frames
+                eval(sprintf("mar collect %d", ct_time))
+            }
+        }
+    }
+    
+    # p "sleeping now ZzzZ, press CTRL+C to stop the scan"
+	#sleep(5)
+}
+
+
+# ****************** Raster Sample **************************
+samz_start = samz_cen - sample_size / 2
+samz_stop = samz_cen + sample_size / 2
+
+fname_align = sprintf("%s_align", sample_name)
+align_SCAN_N = 0
+printf("\n\nsamz_cen: %f, interpolate_size: %f\n\n", samz_cen, interpolate_size) 
+get_end_positions(fname_align, samz_cen, interpolate_size)
+
+
+fname = sprintf("%s", sample_name)
+scan_across_sample(fname, samz_start, samz_stop, npts, nframes)
+umv samz samz_cen
