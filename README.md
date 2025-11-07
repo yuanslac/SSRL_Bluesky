@@ -40,7 +40,7 @@ Root directory contains:
 
 1.  Install git and configure it with your Github username and email.
     Typically, git will already be installed on the system,
-    and the configuration is accomplished by a couple simple commands: ::
+    and the configuration is accomplished by a couple simple commands: 
 
         $ git config --global user.name <your-github-username>
         $ git config --global user.email <your-email>
@@ -63,7 +63,7 @@ Root directory contains:
     or generate a PAT and add it to your development host.
     This will allow you to use git commands against Github without entering your Github password.
     The computer holding the SSH key gains access to your Github account, so do not do this from a shared host.
-    Typical procedure: ::
+    Typical procedure: 
 
         $ ssh-keygen
         (accept default options unless you want to protect your private key)
@@ -81,7 +81,7 @@ Root directory contains:
     Log into Github, browse to Settings, Developer Settings, Personal Access Tokens, Tokens (classic).
     Generate a token with the appropriate scope and copy it to the clipboard.
 
-    Configure git to store your PAT: ::
+    Configure git to store your PAT: 
 
         $ git config --global credential.helper store
 
@@ -117,7 +117,7 @@ Root directory contains:
     Create a git configuration file at ~/.gitconfig, 
     and add the following text to it
     (if your HTTP proxies do not live at these addresses,
-    check with your system administrator to get the right addresses). ::
+    check with your system administrator to get the right addresses). 
 
         [http]
     	    proxy = http://134.79.44.163:3128
@@ -128,7 +128,7 @@ Root directory contains:
 4.  Set up your Python development environment.
 
     Check your Python version. Ideally you will be using at least 3.10,
-    which is the native Python for Ubuntu 22.04. ::
+    which is the native Python for Ubuntu 22.04. 
 
         $ python3 --version
 
@@ -151,33 +151,44 @@ Root directory contains:
     This section mostly follows the Bluesky tutorial procedure at
     https://blueskyproject.io/bluesky/main/tutorial.html.
 
-    Install Bluesky and supporting tools: ::
+    Install Bluesky and supporting tools: 
 
         $ pip install --upgrade bluesky ophyd databroker matplotlib pyqt5 ipython pyepics
 
     A requirements.txt file has been established for the same purpose.
-    It can be used by: ::
+    It can be used by: 
 
         $ pip install -r SSRL_Bluesky/requirements.txt
 
-    Try starting ipython with interactive plots: ::
+    Try starting ipython with interactive plots: 
 
         $ ipython --matplotlib=qt5
 
     This may fail with a message about failing to load Qt platform plugin xcb.
-    In that case, install xcb and supporting libraries: ::
+    In that case, install xcb and supporting libraries: 
 
         $ sudo apt install libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shm0 libxcb-util1 libxcb-xfixes0 libxcb-xkb1 libxkbcommon-x11-0
 
     Test the ipython launch again to make sure it works.
 
-    Install the virtual environment as an ipython kernel so that it can be used in ipython and jupyter: ::
+    Install the virtual environment as an ipython kernel so that it can be used in ipython and jupyter: 
 
         $ pip install ipykernel
         $ pip install jupyter notebook
         $ ipython kernel install --user --name=venv_bluesky --display-name "Python (bluesky)"
 
-6.  Install this repository as an editable Python package. ::
+    Test launching a Jupyter notebook and setting the kernel to "Python (bluesky)".
+
+        $ jupyter notebook
+
+    If there are issues opening the GUI remotely,
+    the XAUTHORITY environment variable may need to be specified: 
+
+        $ export XAUTHORITY=$HOME/.Xauthority
+
+    After this, Jupyter should open a web browser as usual.
+
+6.  Install this repository as an editable Python package. 
 
         $ cd SSRL_Bluesky
         $ pip install -e .
@@ -185,7 +196,7 @@ Root directory contains:
     The editable installation will allow you to adjust plans and devices in real time,
     without having to reinstall the package.
 
-7.  Install the dependencies for your specific beam line. ::
+7.  Install the dependencies for your specific beam line. 
 
         $ cd SSRL_Bluesky/BL17_2/
         $ pip install -r requirements.txt
