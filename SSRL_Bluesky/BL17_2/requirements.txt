@@ -1,3 +1,5 @@
 tiled[all]
 lmfit
 apstools
+nexusformat
+h5py
