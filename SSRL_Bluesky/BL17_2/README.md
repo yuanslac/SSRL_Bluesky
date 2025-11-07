@@ -55,3 +55,35 @@ located at SSRL_Bluesky/BL17_2/tiled/tiled_server_config_postgres_test.yml.
 
 Bluesky plans with NXWriter and postgres-backed Tiled subscriptions should now work.
 
+For a quick look into a NeXus-formatted output,
+use SSRL_Bluesky.BL17_2.nexus_tools.inspect_nexus_tree:
+
+    $ python
+    >>> from nexus_tools import inspect_nexus_tree
+    >>> inspect_nexus_tree('/home/lenson/data/nxwriter.h5')
+
+For many possible operations on a NeXus-formatted file,
+see the nexusformat/NeXpy documentation:
+https://nexpy.github.io/nexpy/pythonshell.html
+
+A GUI with built-in high-level functions is also available in NeXpy.
+Assuming it is installed (pip install nexpy):
+
+    $ nexpy
+
+This will open a GUI, and the GUI can be used to open, browse, 
+and automatically plot the contents of the h5 file.
+
+To inspect the contents of the postgreSQL backend,
+one way is to open a web browser and enter the URL at which tiled is running
+(often this will be http://localhost:8000).
+For a Tiled server running at this URL, a simple file content browser can be found at
+http://localhost:8000/ui/browse.
+
+Another way to inspect the postgreSQL content is through psycopg2,
+as implemented in postgres_tools.py (TODO):
+
+    $ python
+    >>> from postgres_tools import inspect_tiled_db
+    >>> inspect_tiled_db(dbname='catalog', user='postgres', password='dbpassword', host='localhost:5432')
+
