@@ -7,6 +7,10 @@ from ophyd import Signal
 from ophyd import EpicsSignalRO
 from ophyd import DeviceStatus
 
+class CTCCounter(Device)
+    """Device representing a counting channel of a counter-timer card"""
+    
+
 class IntegratedAnalog(Device):
     """Device class for exposing the time-integral of a PV."""
 
