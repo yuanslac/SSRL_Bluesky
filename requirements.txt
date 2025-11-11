@@ -11,3 +11,4 @@ pyepics
 jupyter
 notebook
 ipykernel
+nidaqmx
