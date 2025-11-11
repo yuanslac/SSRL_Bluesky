@@ -5,7 +5,7 @@ def show_device_channels():
     system = System.local()
     for dev in system.devices:
         print(f"Device: {dev.name}")
-        print("  All channels:", list(dev.physical_channel_collection.channel_names))
+        #print("  All channels:", list(dev.physical_channel_collection.channel_names))
         print("  Counter Input channels:", list(dev.ci_physical_chans.channel_names))
         print("  Counter Output channels:", list(dev.co_physical_chans.channel_names))
         print("  Analog Input channels:", list(dev.ai_physical_chans.channel_names))

@@ -40,7 +40,7 @@ class IntegratedAnalog(Device)
         # TODO: is there any benefit to putting task initialization in stage()? 
         #       Or might this be better off in __init__()?
         try:
-            v_min = float(self.min_volgate.get())
+            v_min = float(self.min_voltage.get())
             v_max = float(self.max_voltage.get())
             rate = float(self.sample_rate.get())
             t_int = float(self.integration_time.get())
@@ -84,7 +84,7 @@ class IntegratedAnalog(Device)
                 # and we have specified the samps_per_chan task.timing.cfg_sampl_clk_timing(),
                 # the number of samples can be set to nidaqmx.constants.READ_ALL_AVAILABLE,
                 # and this should yield the correct sample count
-                data = task.read(number_of_samples_per_channel=READ_ALL_AVAILABLE)
+                data = self.task.read(number_of_samples_per_channel=READ_ALL_AVAILABLE)
                 # perform time-integration
                 self.integrated.put(np.sum(data) * 1./self.sample_rate.get())
                 status._finished(success=True)
