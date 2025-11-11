@@ -13,7 +13,7 @@ from nidaqmx.constants import AcquisitionType
 from nidaqmx.constants import READ_ALL_AVAILABLE
 
 
-class IntegratedAnalog(Device)
+class IntegratedAnalog(Device):
     """Device to integrate an analog input channel on a counter-timer card"""
     # Integration window [s] 
     integration_time = Cpt(Signal, value=1.0, kind='config')   
@@ -55,15 +55,15 @@ class IntegratedAnalog(Device)
         self.task = nidaqmx.Task()
         self.task.ai_channels.add_ai_voltage_chan(
             '{}/{}'.format(self.device,self.channel),
-            min_voltage=v_min,
-            max_voltage=v_max
+            min_val=v_min,
+            max_val=v_max
         )
 
         # calculate number of samples based on sample rate and integration time,
         # then set the sample clock accordingly
-        samps_per_chan = rate*t_int
+        samps_per_chan = int(rate*t_int)
         self.task.timing.cfg_samp_clk_timing(
-            rate=rate
+            rate=rate,
             sample_mode=AcquisitionType.FINITE,
             samps_per_chan=samps_per_chan
         )
