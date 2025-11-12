@@ -1,7 +1,7 @@
 from ...counters import IntegratedAnalog
 from ...counters import PulseEdgeCounter 
 
-def init_pulse_counters(counting_time=1.0)
+def init_pulse_counters(counting_time=1.0):
     i0 = PulseEdgeCounter('Dev1', 'ctr0', 'BL17-2:CTC1:ai0.VAL', name='i0')
     i1 = PulseEdgeCounter('Dev1', 'ctr1', 'BL17-2:CTC1:ai1.VAL', name='i1')
     i2 = PulseEdgeCounter('Dev1', 'ctr2', 'BL17-2:CTC1:ai2.VAL', name='i2')

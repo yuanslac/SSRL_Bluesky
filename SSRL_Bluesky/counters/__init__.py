@@ -11,8 +11,8 @@ from ophyd import DeviceStatus
 import nidaqmx
 from nidaqmx.constants import AcquisitionType
 from nidaqmx.constants import READ_ALL_AVAILABLE
-from nidaqmx.constants.Edge import RISING
-from nidaqmx.constants.CountDirection import COUNT_UP
+from nidaqmx.constants import Edge 
+from nidaqmx.constants import CountDirection 
 
 class PulseEdgeCounter(Device):
     """Device to count pulses from a VFC"""
@@ -46,9 +46,9 @@ class PulseEdgeCounter(Device):
         self.task.ci_channels.add_ci_count_edges_chan(
             '{}/{}'.format(self.device,self.channel),
             name_to_assign_to_channel=self.name,
-            edge=RISING,
+            edge=Edge.RISING,
             initial_count=0, 
-            count_direction=COUNT_UP
+            count_direction=CountDirection.COUNT_UP
         )
 
     def unstage(self):
@@ -65,17 +65,17 @@ class PulseEdgeCounter(Device):
             try:
                 # do some counting, then put the total counts in self.counts
                 self.task.start()
-                time.sleep(self.counting_time)
+                time.sleep(self.counting_time.get())
                 total_counts = self.task.read()
                 self.task.stop()
                 self.counts.put(total_counts)
-                status._finished(success=True)
+                status.set_finished()
             except nidaqmx.DaqError as e:
-                print(f"NI-DAQmx DAQ Error: {e}")
-                status._finished(success=False)
+                warnings.warn(f"NI-DAQmx DAQ Error: {e}")
+                status.set_exception(e)
             except Exception as e:
-                print(f"An unexpected error occurred: {e}")
-                status._finished(success=False)
+                warnings.warn(f"An unexpected error occurred: {e}")
+                status.set_exception(e)
         threading.Thread(target=_acq, daemon=True).start()
         return status
 
@@ -103,7 +103,7 @@ class PulseEdgeCounter(Device):
         return OrderedDict([(
             self.name, 
             {
-                'dtype': 'int',
+                'dtype': 'number',
                 'shape': [],
                 'units': 'counts',
                 'source': f"{self.device}/{self.channel}"
@@ -185,13 +185,13 @@ class IntegratedAnalog(Device):
                 data = self.task.read(number_of_samples_per_channel=READ_ALL_AVAILABLE)
                 # perform time-integration
                 self.integrated.put(np.sum(data) * 1./self.sample_rate.get())
-                status._finished(success=True)
+                status.set_finished()
             except nidaqmx.DaqError as e:
-                print(f"NI-DAQmx DAQ Error: {e}")
-                status._finished(success=False)
+                warnings.warn(f"NI-DAQmx DAQ Error: {e}")
+                status.set_exception(e)
             except Exception as e:
-                print(f"An unexpected error occurred: {e}")
-                status._finished(success=False)
+                warnings.warn(f"An unexpected error occurred: {e}")
+                status.set_exception(e)
         threading.Thread(target=_acq, daemon=True).start()
         return status
 
@@ -219,7 +219,7 @@ class IntegratedAnalog(Device):
         return OrderedDict([(
             self.name, 
             {
-                'dtype': 'float',
+                'dtype': 'number',
                 'shape': [],
                 'units': 'V·s',
                 'source': f"{self.device}/{self.channel}"
