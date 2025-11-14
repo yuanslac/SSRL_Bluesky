@@ -1,5 +1,7 @@
 # this version call the custom PvaPlugin
 
+# this version call the custom PvaPlugin
+
 from ophyd import ADComponent, Staged, Device, Component as Cpt, Signal
 from ophyd.status import DeviceStatus, wait as status_wait, SubscriptionStatus
 from ophyd.areadetector import DetectorBase
@@ -11,7 +13,7 @@ import matplotlib.pyplot as plt
 from p4p.client.thread import Context
 import traceback
 
-from BL172_ad_mixins_APS import (
+from APS_ad_mixins import (
     EigerDetectorCam,
     TriggerBase,
     CodecPlugin,
@@ -27,32 +29,50 @@ from BL172_ad_mixins_APS import (
 
 import traceback
 
-_ctx = Context("pva")  
+_ctx = Context("pva")  # single shared context for all instances
 
 class PvaPlugin(Device):
     """
-    Bluesky-compatible device for fetching PVA NTNDArray images.
+    Bluesky-compatible device for fetching Eiger PVA NTNDArray images.
     """
 
     mean_intensity = Cpt(Signal, value=0.0, kind="hinted")
 
     def __init__(self, pvname, **kwargs):
+        """
+        Parameters
+        ----------
+        pvname : str
+            Full PV name of the PVA image channel (usually ends with ":Image")
+        """
         super().__init__(**kwargs)
         self.pvname = pvname
         self._image = None
 
     def get_image(self):
-        """Fetch the latest PVA image and convert to NumPy array."""
+        """
+        Fetch the latest PVA NTNDArray image and convert to NumPy array.
+        """
         try:
             resp = _ctx.get(self.pvname)
-            img = np.array(resp, copy=False)
+
+            # Extract the pixel array from NTNDArray
+            if hasattr(resp, "data"):
+                img = np.array(resp.data, copy=False)
+            elif isinstance(resp, dict) and "data" in resp:
+                img = np.array(resp["data"].value, copy=False)
+            else:
+                raise RuntimeError(f"Cannot extract image from PVA object: {type(resp)}")
+
             return img
         except Exception as exc:
             print(f"[PvaPlugin] Error fetching image from {self.pvname}: {exc}")
             return None
 
     def get_image_wait(self, timeout=5.0, poll=0.1):
-        """Wait until the PVA image is available, or timeout."""
+        """
+        Wait until an image is available, or timeout.
+        """
         t0 = ttime()
         while ttime() - t0 < timeout:
             img = self.get_image()
@@ -62,7 +82,9 @@ class PvaPlugin(Device):
         return None
 
     def trigger(self):
-        """Trigger a pseudo-read of the PVA image."""
+        """
+        Pseudo-read: fetch the latest PVA image, update mean_intensity.
+        """
         status = DeviceStatus(self)
         try:
             img = self.get_image_wait(timeout=5.0, poll=0.1)
@@ -77,47 +99,63 @@ class PvaPlugin(Device):
 
             print(f"[PvaPlugin] Captured image from {self.pvname}, mean={mean_val:.2f}")
             status.set_finished()
-
         except Exception as exc:
             print(f"[PvaPlugin] ERROR while reading {self.pvname}: {exc}")
             traceback.print_exc()
             status.set_exception(exc)
 
         return status
-
+    
     def read(self):
-        
-        if self._image is None:
-            return {}
-        return {
-            f"{self.name}_image": {
-                "value": self._image,
-                "timestamp": ttime(),
-           }
+        """
+        Return a dict for bluesky, exposing both mean intensity and image array.
+        """
+        doc = {
+            f"{self.name}_mean_intensity": {
+                "value": self.mean_intensity.get(),
+                "timestamp": time.time(),
+            }
         }
+
+        if self._image is not None:
+            doc[f"{self.name}_image"] = {
+                "value": self._image,
+                "timestamp": time.time(),
+            }
+
+        return doc
 
     def describe(self):
-        
-        return {
-            f"{self.name}_image": {
-                "dtype": "array",
-                "shape": list(self._image.shape) if self._image is not None else [],
+        desc = {
+            f"{self.name}_mean_intensity": {
+                "dtype": "number",
+                "shape": [],
                 "source": f"pva://{self.pvname}",
-                "units": "counts",
-           }
+            }
         }
 
+        desc[f"{self.name}_image"] = {
+            "dtype": "array",
+            "shape": [1065, 1030],
+            "source": f"pva://{self.pvname}",
+            "units": "counts",
+        }
+
+        return desc
+
     def read_image(self):
-        """Direct access to the last fetched image."""
+        """Return the last fetched NumPy image."""
         return self._image
 
     def plot_image(self, cmap="viridis", log_scale=False):
-        """Plot the current PVA image (if available)."""
+        """
+        Plot the last fetched image.
+        """
         import matplotlib.pyplot as plt
 
         img = self.read_image()
         if img is None:
-            print("No image to plot.")
+            print("[PvaPlugin] No image to plot.")
             return
 
         plt.figure(figsize=(6, 6))
@@ -173,17 +211,26 @@ class TriggerTimeBL172(TriggerBase):
             self._min_period = float(value)
         except ValueError:
             raise ValueError("min_period must be a number.")
-
+        
     def setup_manual_trigger(self):
-        # Stage signals
- #       self.cam.stage_sigs["trigger_mode"] = "Continuous" # Y.H. APS use Continuous --- IGNORE ---
-        self.cam.stage_sigs["trigger_mode"] = "Internal Series"  # Y.H.
+     
+        # Stage signals for manual trigger
+        # Software/manual mode must be set for manual_trigger to work
+        try:
+            self.cam.acquire.put(0, wait=True)
+        except Exception:
+            print(" Could not stop acquisition cleanly, continuing...")
+
+    # Try using numeric mode first (more reliable on some IOCs)
+        try:
+            self.cam.stage_sigs["trigger_mode"] = 2  # safer numeric value
+        except Exception:
+            self.cam.stage_sigs["trigger_mode"] = "Software"  # fallback if IOC supports string
+ #       self.cam.stage_sigs["trigger_mode"] = "Software"  # 0=Internal,1=External,2=Software
         self.cam.stage_sigs["manual_trigger"] = "Enable"
-        self.cam.stage_sigs["num_images"] = 1
-        self.cam.stage_sigs["num_exposures"] = 1
-        # TODO: I don't like this too much, would prefer that we set this for
-        # each scan.
-        self.cam.stage_sigs["num_triggers"] = int(1e2)   #### too big Y.H.
+        self.cam.stage_sigs["num_images"] = 1         # images per trigger
+        self.cam.stage_sigs["num_exposures"] = 1      # exposures per image
+        self.cam.stage_sigs["num_triggers"] = int(1e2)  # total triggers in burst
 
     def setup_external_trigger(self, trigger_type="gate"):
         if trigger_type not in "gate rising_edge".split():
@@ -322,8 +369,8 @@ class Eiger1M_BL172(TriggerTimeBL172, DetectorBase):
         self.save_images_off()
         self.cam.manual_trigger.set("Disable").wait(timeout=10)
         self.cam.num_triggers.set(int(1e2)).wait(timeout=10)   # Y.H. int(1e9) is too big
-#        self.cam.trigger_mode.set("Continuous").wait(timeout=10) # APS uses Continuous
-        self.cam.trigger_mode.set("Internal Series").wait(timeout=10)  # Y.H.
+        self.cam.trigger_mode.set("Continuous").wait(timeout=10) # APS uses Continuous
+ #       self.cam.trigger_mode.set("Internal Series").wait(timeout=10)  # Y.H.
         self.preset_monitor.set(time).wait(timeout=10)
         self.cam.acquire.set(1).wait(timeout=10)
 
@@ -345,15 +392,15 @@ class Eiger1M_BL172(TriggerTimeBL172, DetectorBase):
     def default_settings(self):
         self.cam.num_triggers.put(1)
         self.cam.manual_trigger.put("Disable")
-#        self.cam.trigger_mode.put("Internal Enable")     # APS use Internal Enable
-        self.cam.trigger_mode.put("Internal Series")     # Y.H.
+        self.cam.trigger_mode.put("Internal Enable")     # APS use Internal Enable
+#        self.cam.trigger_mode.put("Internal Series")     # Y.H.
         self.cam.acquire.put(0)
 
         self.hdf1.file_template.put(self.hdf1_name_format)
         self.hdf1.file_path.put(str(self.default_folder))
         self.hdf1.num_capture.put(0)
 
-        self.hdf1.stage_sigs.pop("enable")
+        self.hdf1.stage_sigs.pop("enable", None)
         self.hdf1.stage_sigs["num_capture"] = 0
         self.hdf1.stage_sigs["capture"] = 1
 
