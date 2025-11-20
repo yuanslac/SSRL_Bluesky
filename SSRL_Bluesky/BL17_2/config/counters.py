@@ -1,11 +1,27 @@
 from ...counters import IntegratedAnalog
-from ...counters import PulseEdgeCounter 
+from ...counters import TimedPulseEdgeCounter 
+from ...counters import TimedGate
+from ...counters import GatedPulseEdgeCounter 
+ 
+def init_gated_counters(gating_time=1.0):
+    g = TimedGate('Dev1', 'ctr0', 'PFI12', name='timed_gate')
+    i0 = GatedPulseEdgeCounter('Dev1', 'ctr1', name='i0')
+    i1 = GatedPulseEdgeCounter('Dev1', 'ctr2', name='i1')
+    i2 = GatedPulseEdgeCounter('Dev1', 'ctr3', name='i2')
+    i0.gate_device = g
+    i1.gate_device = g
+    i2.gate_device = g
+    g.counters = [i0, i1, i2]
+    return g, i0, i1, i2
+
+def set_gate_params(gater,gating_time):
+    gater.gating_time.put(gating_time)
 
 def init_pulse_counters(counting_time=1.0):
-    i0 = PulseEdgeCounter('Dev1', 'ctr0', 'BL17-2:CTC1:ai0.VAL', name='i0')
-    i1 = PulseEdgeCounter('Dev1', 'ctr1', 'BL17-2:CTC1:ai1.VAL', name='i1')
-    i2 = PulseEdgeCounter('Dev1', 'ctr2', 'BL17-2:CTC1:ai2.VAL', name='i2')
-    bs = PulseEdgeCounter('Dev1', 'ctr3', 'BL17-2:CTC1:ai3.VAL', name='bs')
+    i0 = TimedPulseEdgeCounter('Dev1', 'ctr0', name='i0')
+    i1 = TimedPulseEdgeCounter('Dev1', 'ctr1', name='i1')
+    i2 = TimedPulseEdgeCounter('Dev1', 'ctr2', name='i2')
+    bs = TimedPulseEdgeCounter('Dev1', 'ctr3', name='bs')
 
     set_counting_params([i0,i1,i2,bs],counting_time)
 

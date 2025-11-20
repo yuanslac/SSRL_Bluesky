@@ -9,6 +9,6 @@ trees:
       uri: postgresql://postgres:dbpassword@localhost:5432/catalog
       readable_storage: ["/data/eiger"]
       writable_storage: 
-      - /home/lenson/data/bluesky_data  #  where arrays go when sent in over http
+      - /home/b_ssrldaq/testdata/bluesky_data  #  where arrays go when sent in over http
       - postgresql://postgres:dbpassword@localhost:5432/tabular #  where dataframes go when sent in over http
       init_if_not_exists: true
