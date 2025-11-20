@@ -17,7 +17,7 @@ def init_gated_counters(gating_time=1.0):
 def set_gate_params(gater,gating_time):
     gater.gating_time.put(gating_time)
 
-def init_pulse_counters(counting_time=1.0):
+def init_timed_counters(counting_time=1.0):
     i0 = TimedPulseEdgeCounter('Dev1', 'ctr0', name='i0')
     i1 = TimedPulseEdgeCounter('Dev1', 'ctr1', name='i1')
     i2 = TimedPulseEdgeCounter('Dev1', 'ctr2', name='i2')
@@ -34,12 +34,12 @@ def init_pulse_counters(counting_time=1.0):
     return [i0, i1, i2, bs]
 
 def set_counting_params(counters,counting_time):
-    """Set the counting time for a list of PulseEdgeCounter counters."""
+    """Set the counting time for a list of TimedPulseEdgeCounter counters."""
     for ctr in counters:
         ctr.counting_time.put(counting_time)
 
 
-def init_integrated_counters(integration_time=1.0,sample_rate=1000):
+def init_integrated_analog_counters(integration_time=1.0,sample_rate=1000):
     i0 = IntegratedAnalog('Dev1', 'ai0', 'BL17-2:CTC1:ai0.VAL', name='i0')
     i1 = IntegratedAnalog('Dev1', 'ai1', 'BL17-2:CTC1:ai1.VAL', name='i1')
     i2 = IntegratedAnalog('Dev1', 'ai2', 'BL17-2:CTC1:ai2.VAL', name='i2')

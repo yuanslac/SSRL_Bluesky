@@ -24,7 +24,8 @@ class TimedGate(Device):
     """Device to generate a timed gating pulse to trigger other devices"""
     # Duration of gate pulse [s] 
     gating_time = Cpt(Signal, value=1.0, kind='config')   
-    #timebase_freq = Cpt(Signal, value=100000., kind='config')   
+    initial_delay = Cpt(Signal, value=0.1, kind='config')   
+    low_time = Cpt(Signal, value=0.1, kind='config')   
 
     def __init__(self, device, channel, terminal, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -44,19 +45,11 @@ class TimedGate(Device):
     def unstage(self):
         super().unstage()
             
-    #def _wait_for_counter_tasks(self,timeout=5.,interval=0.1):
-    #    for c in self.counters:
-    #        t0 = time.time()
-    #        while not c._waiting_for_gate:
-    #            t_el = time.time()-t0
-    #            if t_el > timeout:
-    #                raise RuntimeError('timed out waiting for counter tasks to be ready.')
-    #            time.sleep(interval)
-
     def trigger(self):
         try:
             gtime = float(self.gating_time.get())
-            #tbfreq = float(self.timebase_freq.get())
+            lowtime = float(self.low_time.get())
+            init_delay = float(self.initial_delay.get())
         except Exception as e:
             warnings.warn(f"[{self.name}] Error reading DAQ settings: {e}")
             return
@@ -70,72 +63,61 @@ class TimedGate(Device):
                         name_to_assign_to_channel=self.name,
                         units=TimeUnits.SECONDS,
                         idle_state=Level.LOW,
-                        initial_delay=0.1, 
-                        low_time=0.1,
+                        initial_delay=init_delay, 
+                        low_time=lowtime,
                         high_time=gtime
                     )
                     co_chan.co_pulse_term = '/{}/{}'.format(self.device,self.terminal)
-                    # timebase rate will be picked up from timebase source by default...
-                    #co_chan.co_ctr_timebase_rate = tbfreq
-                    # trying to set co_output_type raises Exception...
-                    #co_chan.co_output_type = UsageTypeCO.PULSE_TIME
-                    # trying to set co_output_state raises Exception...
-                    #co_chan.co_output_state = Level.LOW
-                    # idle state is set in the constructor aboev
-                    #co_chan.co_idle_state = Level.LOW
-                    #co_chan.co_pulse_time_units = TimeUnits.SECONDS 
-                    # the initial delay has to be at least 2./timebase
-                    #co_chan.co_pulse_time_initial_delay = 2./co_chan.co_ctr_timebase_rate
-                    # initial delay is set in the constructor above
-                    #co_chan.co_pulse_time_initial_delay = .1 
-                    # the low time has to be at least 2./timebase
-                    #co_chan.co_pulse_low_time = 2./co_chan.co_ctr_timebase_rate
-                    # pulse low time is set in the constructor above
-                    #co_chan.co_pulse_low_time = .1 
 
                     task.timing.cfg_implicit_timing(
                         sample_mode=AcquisitionType.FINITE,
                         samps_per_chan=1
                     )
 
-                    # wait until the counter tasks are running before we set the gate
+                    # Wait until the counter tasks are running 
+                    # before proceeding to generate the gate pulse.
                     with self.sync_condition:
                         for c in self.counters:
+                            # Wait for c to set its ready_for_gate event.
+                            # They will all start() their tasks, 
+                            # with the pause trigger activated,
+                            # before setting their ready_for_gate events.
                             while not c.ready_for_gate.is_set():
-                                print('{} waiting on counter {}...'.format(self.name,c.name))
+                                # After a counter sets ready_for_gate,
+                                # it will notify self.sync_condition,
+                                # so wait on that condition.
                                 self.sync_condition.wait() 
-                            print('{} sees counter {} is ready'.format(self.name,c.name))
-                        print('{} ready to generate gate pulse - notifying counters'.format(self.name))
+                        # The counters will now all be waiting
+                        # for the gate to set its pulse_ready event.
+                        # set it and notify_all() so that they proceed 
+                        # to wait for pulse_done.
+                        # First, clear pulse_done, 
+                        # so that they don't read their values
+                        # until the pulse_done event has been set.
                         self.pulse_done.clear()
                         self.pulse_ready.set()
                         self.sync_condition.notify_all()
 
-                    print('{} starting gate pulse task'.format(self.name))
                     task.start()
-                    # NOTE: this wasn't working for some reason
+                    # NOTE: wait_until_done() wasn't working for some reason,
+                    # so we wait on co_chan.co_pulse_done,
+                    # which seems to work but sometimes raises a warning.
                     #task.wait_until_done() 
-                    pulse_finished = False
+                    pulse_finished = co_chan.co_pulse_done 
                     while not pulse_finished:
+                        time.sleep(.01)
                         if co_chan.co_pulse_done:
                             pulse_finished = True
-                    print('{} sees gate pulse finished'.format(self.name))
-
 
                     # tell the counters that the pulse is over: 
                     # they can now read their buffers and save the result
                     with self.sync_condition:
+                        # clear the pulse_ready event,
+                        # so that if a counter gets far ahead,
+                        # it will still know to wait for the next gate pulse.
                         self.pulse_ready.clear()
                         self.pulse_done.set()
                         self.sync_condition.notify_all()
-
-                    # wait for all counters to finish reading their buffers
-                    # NOTE: this shouldn't really be necessary...
-                    #with self.sync_condition:
-                    #    for c in self.counters:
-                    #        while not c.done_reading.is_set():
-                    #            print('{} waiting for counter {} to finish reading...'.format(self.name,c.name))
-                    #            self.sync_condition.wait()
-                    #        print('{} sees counter {} done reading'.format(self.name,c.name))
 
                 status.set_finished()
             except nidaqmx.DaqError as e:
@@ -171,7 +153,7 @@ class GatedPulseEdgeCounter(Device):
         self.channel = channel
         self.gate_device = None 
         self.ready_for_gate = threading.Event()
-        #self.done_reading = threading.Event()
+        self.read_attrs = ['counts']
 
     def stage(self):
         super().stage()
@@ -203,40 +185,53 @@ class GatedPulseEdgeCounter(Device):
                     task.triggers.pause_trigger.dig_lvl_when = Level.LOW 
                     task.triggers.pause_trigger.trig_type = TriggerType.DIGITAL_LEVEL 
 
-                    # start the task now: it needs to be ready to go when the gate pulse arrives.
-                    # it should end up being paused until the gate ("pause trigger") pulse.
+                    # start the task now:   
+                    # it needs to be ready to go when the gate pulse arrives.
+                    # it will not actually count until the pause trigger releases. 
                     task.start()
                     # notify the gate that we are ready for the gate pulse:
                     # it won't do the pulse until all counter input tasks are running (and presumably paused)
                     with self.gate_device.sync_condition:
-                        print('{} ready for gate - notifying gate device...'.format(self.name))
-                        self.done_reading.clear()
                         self.ready_for_gate.set()
+                        # notify the gate_device.sync_condition
+                        # so that it knows it can move on
                         self.gate_device.sync_condition.notify_all()
+                        # If the synchronization is way off,
+                        # this counter could get here while the gate device
+                        # still has its pulse_done event set from the previous pulse.
+                        # The pulse_ready event adds an additional synchronization
+                        # to cover for this possibility.
                         while not self.gate_device.pulse_ready.is_set():
-                            print('{} waiting for gate pulse to be ready...'.format(self.name))
+                            # The gate device will notify the sync condition
+                            # when it is about to generate a pulse.
                             self.gate_device.sync_condition.wait()
-                        print('{} sees gate pulse is ready'.format(self.name))
+                        # At this point the gate will no longer be waiting
+                        # for the ready_for_gate event,
+                        # so that can be safely cleared now.
+                        # If the gate device gets ahead, 
+                        # it will need to see that this counter 
+                        # is not yet ready for the next pulse.
+                        self.ready_for_gate.clear()
 
                     # wait for the gate to declare that its pulse is done:
                     # when it is done, it's time to read the counter
                     with self.gate_device.sync_condition:
                         while not self.gate_device.pulse_done.is_set():
-                            print('{} waiting for gate pulse to finish...'.format(self.name))
+                            # Before the gate device sets its pulse_done event,
+                            # it will clear its pulse_ready event,
+                            # so that this counter will know to 
+                            # wait again before the next pulse.
                             self.gate_device.sync_condition.wait()
-                        self.ready_for_gate.clear()
-                        print('{} sees gate pulse finished'.format(self.name))
 
                     # read the counter and save the result 
                     total_counts = task.read()
                     self.counts.put(total_counts)
-                    # notify the gate that we are done reading-
-                    # when all channels are done reading, the gate task should end. 
-                    # NOTE: this shouldn't really be necessary.
-                    #with self.gate_device.sync_condition:
-                    #    self.done_reading.set()
-                    #    self.gate_device.sync_condition.notify_all()
-                    #self.ready_for_gate.clear()
+
+                    # We can now proceed without further synchronization.
+                    # This counter will pause when it finds that the gate device
+                    # has not set its pulse_ready event.
+                    # The gate device will not set pulse_ready
+                    # until it finds that the counter is ready_for_gate.
 
                 status.set_finished()
             except nidaqmx.DaqError as e:

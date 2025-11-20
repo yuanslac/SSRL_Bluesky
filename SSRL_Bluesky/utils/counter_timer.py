@@ -10,6 +10,50 @@ from nidaqmx.constants import TimeUnits
 from nidaqmx.constants import AcquisitionType 
 from nidaqmx.constants import TriggerType 
 
+# ctr0 input is pin 37 (PFI 8)
+# ctr1 input is pin 42 (PFI 3)
+# ctr2 input is pin 11 (PFI 0)
+# ctr3 input is pin 6 (PFI 5)
+counter_input_terminals = {
+    'ctr0':'/Dev1/PFI8',
+    'ctr1':'/Dev1/PFI3',
+    'ctr2':'/Dev1/PFI0',
+    'ctr3':'/Dev1/PFI5'
+}
+
+def reset_devices():
+    system = System.local()
+    for dev in system.devices:
+        print('Resetting {}'.format(dev))
+        dev.reset_device() 
+
+def show_device_channels():
+    system = System.local()
+    for dev in system.devices:
+        print(f"Device: {dev.name}")
+        #print("  All channels:", list(dev.physical_channel_collection.channel_names))
+        print("  Counter Input channels:", list(dev.ci_physical_chans.channel_names))
+        print("  Counter Output channels:", list(dev.co_physical_chans.channel_names))
+        print("  Analog Input channels:", list(dev.ai_physical_chans.channel_names))
+        print("  Analog Output channels:", list(dev.ao_physical_chans.channel_names))
+        print("  Digital Input lines:", list(dev.di_lines.channel_names))
+        print("  Digital Input ports:", list(dev.di_ports.channel_names))
+        print("  Digital Output lines:", list(dev.do_lines.channel_names))
+        print("  Digital Output ports:", list(dev.do_ports.channel_names))
+
+def show_device_terminals():
+    system = System.local()
+    for dev in system.devices:
+        print(f"Device: {dev.name}")
+        print("  Terminal names:")
+        pprint.pprint(list(dev.terminals))
+
+def test_devices():
+    system = System.local()
+    for dev in system.devices:
+        print(f"Device: {dev.name}")
+        result = dev.self_test_device()
+        print("  Device test complete. Result: ", result)
 
 def test_co_pulse_gen(device, channel, terminal):
     with nidaqmx.Task() as task:
@@ -35,21 +79,13 @@ def test_co_pulse_gen(device, channel, terminal):
         print('starting pulse generation...')
         task.start()
         print('waiting for task to be done...')
+        # NOTE: at time of development, this did not work.
+        # Have to check on co_chan.co_pulse_done instead.
         task.wait_until_done(10.)
         print('task finished')
         task.stop()
 
 def test_counting_own_pulses(): 
-    # ctr0 input is pin 37 (PFI 8)
-    # ctr1 input is pin 42 (PFI 3)
-    # ctr2 input is pin 11 (PFI 0)
-    # ctr3 input is pin 6 (PFI 5)
-    counter_input_terminals = {
-        'ctr0':'/Dev1/PFI8',
-        'ctr1':'/Dev1/PFI3',
-        'ctr2':'/Dev1/PFI0',
-        'ctr3':'/Dev1/PFI5'
-    }
     def _run_ci():
         with nidaqmx.Task() as task:
             ci_chan = task.ci_channels.add_ci_count_edges_chan(
@@ -57,20 +93,21 @@ def test_counting_own_pulses():
                 edge=Edge.RISING,
                 initial_count=0
             )
-            #ci_chan.ci_count_edges_term = counter_terminals[ci_channel]
             #ci_chan.ci_count_edges_term = "100kHzTimebase" 
-            #ci_chan.ci_count_edges_term = "/Dev1/PFI9" 
             ci_chan.ci_count_edges_term = "/Dev1/PFI14" 
             c_prev = 0
+            t_el = 0.
             t_init = time.time()
             task.start()
-            while True:
+            while t_el <= 12.: 
                 count = task.read()
                 t_el = time.time() - t_init
                 c_diff = count - c_prev
                 print('elapsed time: {}, \tcount: {}, \tdiff: {}'.format(t_el,count,c_diff))
                 c_prev = count
                 time.sleep(1.)
+            print('stopping counter')
+            task.stop()
     threading.Thread(target=_run_ci).start()
     # now run a counter output to generate pulses on the channel's input terminal 
     with nidaqmx.Task() as task2:
@@ -83,16 +120,14 @@ def test_counting_own_pulses():
             low_time=0.1,
             high_time=0.2
         )
-        #co_chan.co_pulse_term = counter_terminals[ci_channel] 
         co_chan.co_pulse_term = "/Dev1/PFI14"
         task2.timing.cfg_implicit_timing(
             sample_mode=AcquisitionType.CONTINUOUS,
-            #sample_mode=AcquisitionType.FINITE,
-            #samps_per_chan=1000
         )
         print('starting pulse generator task...')
         task2.start()
-        task2.wait_until_done()
+        time.sleep(10.)
+        print('stopping pulse generator')
         task2.stop()
 
 def test_ci_with_gate():
@@ -110,16 +145,16 @@ def test_ci_with_gate():
             t_el = 0.
             c_prev = 0
             t_init = time.time()
+            print('starting timebase counter...')
             task.start()
-            while True:
+            while t_el < 30.:
                 count = task.read()
-                #c_acc += count
                 t_el = time.time() - t_init
-                #print('elapsed time: {}, \tcount: {}'.format(t_el,c_acc))
                 print('elapsed time: {}, \ttimebase count: {}, \tdiff: {}'.format(t_el,count,count-c_prev))
                 c_prev = count
                 time.sleep(2.)
-    print('starting timebase counter...')
+            print('stopping timebase counter')
+            task.stop()
     threading.Thread(target=_run_timebase_counter).start()
 
     def _run_gate_counter():
@@ -133,8 +168,9 @@ def test_ci_with_gate():
             t_el = 0.
             c_prev = 0
             t_init = time.time()
+            print('starting gate counter...')
             task2.start()
-            while True:
+            while t_el < 25.:
                 count = task2.read()
                 #c_acc += count
                 t_el = time.time() - t_init
@@ -142,30 +178,10 @@ def test_ci_with_gate():
                 print('elapsed time: {}, \tgate count: {}, \tdiff: {}'.format(t_el,count,count-c_prev))
                 c_prev = count
                 time.sleep(2.)
+            print('stopping gate counter')
+            task2.stop()
     time.sleep(5.)
-    print('starting gate counter...')
     threading.Thread(target=_run_gate_counter).start()
-
-    #        co_chan = task2.co_channels.add_co_pulse_chan_time(
-    #            "Dev1/ctr2",
-    #            name_to_assign_to_channel='pulse_generator',
-    #            units=TimeUnits.SECONDS,
-    #            idle_state=Level.LOW,
-    #            initial_delay=0.1, 
-    #            low_time=0.1,
-    #            high_time=0.2
-    #        )
-    #        #co_chan.co_pulse_term = counter_terminals[ci_channel] 
-    #        co_chan.co_pulse_term = "/Dev1/PFI14"
-    #        task2.timing.cfg_implicit_timing(
-    #            sample_mode=AcquisitionType.CONTINUOUS,
-    #            #sample_mode=AcquisitionType.FINITE,
-    #            #samps_per_chan=1000
-    #        )
-    #        task2.start()
-    #time.sleep(5.)
-    #print('starting pulse generator task...')
-    #threading.Thread(target=_run_pulse_gen).start()
 
     # now set up a gating task on the same terminal
     with nidaqmx.Task() as task3:
@@ -212,38 +228,3 @@ def test_ci_channel(device, channel, read_interval=2.):
             print('elapsed time: {}, \tcount: {}'.format(t_el,c_acc))
             time.sleep(read_interval)
         
-def reset_devices():
-    system = System.local()
-    for dev in system.devices:
-        print('Resetting {}'.format(dev))
-        dev.reset_device() 
-
-def show_device_channels():
-    system = System.local()
-    for dev in system.devices:
-        print(f"Device: {dev.name}")
-        #print("  All channels:", list(dev.physical_channel_collection.channel_names))
-        print("  Counter Input channels:", list(dev.ci_physical_chans.channel_names))
-        print("  Counter Output channels:", list(dev.co_physical_chans.channel_names))
-        print("  Analog Input channels:", list(dev.ai_physical_chans.channel_names))
-        print("  Analog Output channels:", list(dev.ao_physical_chans.channel_names))
-        print("  Digital Input lines:", list(dev.di_lines.channel_names))
-        print("  Digital Input ports:", list(dev.di_ports.channel_names))
-        print("  Digital Output lines:", list(dev.do_lines.channel_names))
-        print("  Digital Output ports:", list(dev.do_ports.channel_names))
-
-def show_device_terminals():
-    system = System.local()
-    for dev in system.devices:
-        print(f"Device: {dev.name}")
-        print("  Terminal names:")
-        pprint.pprint(list(dev.terminals))
-
-def test_devices():
-    system = System.local()
-    for dev in system.devices:
-        print(f"Device: {dev.name}")
-        result = dev.self_test_device()
-        print("  Device test complete. Result: ", result)
-
-
