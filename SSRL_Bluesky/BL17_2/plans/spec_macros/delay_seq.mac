@@ -1,0 +1,35 @@
+eiger_disarm
+eigeron
+
+rock no
+abs ins 1000
+
+# Set halpha (incidence angle - best to do an angle dep scan for each sample)
+sub_dir = 'MFM'
+umv halpha 0.0
+incidence_angle = "0p3"
+
+# Go to the subdirectory - Make sure it exists!
+dir_name = sprintf("/msd_data/checkout/bl17-2/user_data/2025_07_Baniecki/%s", sub_dir)
+chdir(dir_name)
+
+for (delay = 0.1; delay <= 0.1021; delay += 0.0002) {
+#for (delay = 0.1; delay <= 0.1004; delay += 0.0002) {
+    fname = sprintf("Test_700V_p5ms_exp1000us_frm2000us_del%sus_%sdeg_real", delay*1000000, incidence_angle)
+    
+    # eigerburst_ext(fname, dir, exptime, frametime, delay, nimages, trigger_mode, ntrigger, savemode)
+    eigerburst_ext(fname, CWD, 0.001, 0.002, delay, 300, "exts", 1, "writer")
+    
+    sleep(2)
+    fname = sprintf("%s_after_flash", fname)
+    eiger_acquire(fname, CWD, 0.2, 0.2, 5, "ints", 1, "writer", 0)
+}
+
+# abs ins 01
+# umv halpha 0
+
+# eigeroff
+# eiger_set_nimages(1)
+# eiger_set_trigger_mode("ints")
+# eiger_set_ntrigger(1)
+
