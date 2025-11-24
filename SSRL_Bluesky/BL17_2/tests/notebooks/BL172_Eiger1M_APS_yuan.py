@@ -1,0 +1,1 @@
+/home/b_ssrldaq/yuan_dir/repo_yuan_eiger_class/SSRL_Bluesky/detectors/BL172_Eiger1M_APS.py

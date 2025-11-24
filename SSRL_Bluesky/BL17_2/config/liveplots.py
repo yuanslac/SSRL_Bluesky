@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from bluesky.callbacks import CallbackBase
+from bluesky.callbacks.broker import LiveImage
 
 class LiveStatsPlot(CallbackBase):
     def __init__(self, y_field, x_field='motor', label="Live Stats"):
@@ -47,9 +48,7 @@ class LiveStatsPlot(CallbackBase):
                 )
             plt.pause(0.01)
 
-
 def setup_live_callbacks(det):
-    from bluesky.callbacks.broker import LiveImage
     return [
         LiveImage(det.image, cmap="viridis"),
         LiveStatsPlot(y_field=det.stats1.mean.name, x_field='motor', label='ROI Mean w/ Stats'),

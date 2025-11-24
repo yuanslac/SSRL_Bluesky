@@ -91,7 +91,7 @@ To install psycopg2, first install libpq-dev, then install it with pip:
     $ sudo apt install libpq-dev
     $ pip install psycopg2
 
-Database inspection is implemented in utils/tiled_tools.py (TODO):
+Database inspection is implemented in utils/tiled_tools.py:
 
     $ python
     >>> from SSRL_Bluesky.BL17_2.utils.tiled_tools import inspect_postgres_tables

@@ -45,4 +45,4 @@ def inspect_postgres_tables(
         rows = curs.fetchall() 
         print('table "{}" contains:'.format(tblnm))
         pprint.pprint(rows)
-inspect_tiled_tree()
+

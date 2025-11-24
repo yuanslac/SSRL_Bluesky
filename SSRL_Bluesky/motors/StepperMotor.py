@@ -1,4 +1,3 @@
-import sys
 import time
 import threading
 
@@ -65,6 +64,7 @@ class StepperEpicsMotor(EpicsMotor):
             while True:
                 current = self.readback.get()
                 # check position, set finished if within .01 units of setpoint
+                # NOTE/TODO: should this be using self.tolerance?
                 if abs(current - position) < 0.01:
                     status.set_finished()
                     break

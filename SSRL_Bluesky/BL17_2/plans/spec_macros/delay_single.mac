@@ -1,0 +1,55 @@
+eiger_disarm
+eigeron
+
+rock no
+abs ins 0
+
+# Set halpha to 0 if you haven't already
+#set halpha 0
+
+sub_dir = 'combi'
+
+# Set halpha (incidence angle - best to do an angle dep scan for each sample)
+incidence_angle = -0.06
+incidence_angle_suffix = "n0p06"
+umv halpha incidence_angle
+
+# Go to the subdirectory - Make sure it exists!
+dir_name = sprintf("/msd_data/checkout/bl17-2/user_data/2025_07_Baniecki/%s", sub_dir)
+chdir(dir_name)
+
+delay = 0.1;
+offset = 0.000; #continue increasing this number 
+
+tot_delay = delay + offset
+
+frequency = 483
+fname = sprintf("combi716_10ms_Flash716V_10ms_500im_exp1000us_%dHz_del%sus_%sdeg", frequency, delay*1000000, incidence_angle_suffix) #Change
+
+frametime = 1/frequency
+# eigerburst_ext(fname, dir, exptime, frametime, delay, nimages, trigger_mode, ntrigger, savemode)
+eigerburst_ext(fname, CWD, 0.001, frametime, tot_delay, 500, "exts", 1, "writer")
+
+# eiger_acquire( fname, dir, exptime, frametime, nimages, trigger_mode, ntrigger, savemode, wait_for_input)
+#eiger_acquire(fname, CWD, 0.001, frametime, 500, "ints", 1, "writer", 0)
+
+sleep(2)
+
+sleep(1)
+fname_after = sprintf("%s_after_flash", fname)
+#eigerburst_ext(fname_after, CWD, 0.1, 1, 0, 300, "exts", 1, "writer")
+#eiger_acquire(fname, CWD, 1, 1, 5, "ints", 1, "writer", 0)
+
+#longcool
+#enewfile(fname_after)
+#loopscan 100 1 1
+#eiger_transfer
+
+# abs ins 01
+umv halpha 0
+
+# eigeroff
+# eiger_set_nimages(1)
+# eiger_set_trigger_mode("ints")
+# eiger_set_ntrigger(1)
+
