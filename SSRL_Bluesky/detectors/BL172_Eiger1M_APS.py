@@ -3,6 +3,9 @@
 from ophyd import ADComponent, Staged, Device, Component as Cpt, Signal
 from ophyd.status import DeviceStatus, wait as status_wait, SubscriptionStatus
 from ophyd.areadetector import DetectorBase
+from ophyd import Component
+from ophyd import EpicsSignal
+
 from apstools.utils import run_in_thread
 from pathlib import Path
 from time import time as ttime, sleep
@@ -11,7 +14,7 @@ import matplotlib.pyplot as plt
 from p4p.client.thread import Context
 import traceback
 
-from APS_ad_mixins import (
+from BL172_ad_mixins_APS import (
     EigerDetectorCam,
     TriggerBase,
     CodecPlugin,
@@ -213,18 +216,8 @@ class TriggerTimeBL172(TriggerBase):
     def setup_manual_trigger(self):
      
         # Stage signals for manual trigger
-        # Software/manual mode must be set for manual_trigger to work
-        try:
-            self.cam.acquire.put(0, wait=True)
-        except Exception:
-            print(" Could not stop acquisition cleanly, continuing...")
 
-    # Try using numeric mode first (more reliable on some IOCs)
-        try:
-            self.cam.stage_sigs["trigger_mode"] = 2  # safer numeric value
-        except Exception:
-            self.cam.stage_sigs["trigger_mode"] = "Software"  # fallback if IOC supports string
- #       self.cam.stage_sigs["trigger_mode"] = "Software"  # 0=Internal,1=External,2=Software
+        self.cam.stage_sigs["trigger_mode"] = "Continuous"
         self.cam.stage_sigs["manual_trigger"] = "Enable"
         self.cam.stage_sigs["num_images"] = 1         # images per trigger
         self.cam.stage_sigs["num_exposures"] = 1      # exposures per image
@@ -257,8 +250,6 @@ class TriggerTimeBL172(TriggerBase):
         self._flysetup = False
         if self._flysetup:
             self.setup_external_trigger()
-# Force manual trigger
-        self.setup_manual_trigger() # Y.H.
 
         # Make sure that detector is not armed.
         self.cam.acquire.set(0).wait(timeout=10)
@@ -276,7 +267,7 @@ class TriggerTimeBL172(TriggerBase):
             SubscriptionStatus(self.cam.status_message, check_value, timeout=10)
         )
         self._flysetup = False
-        self.setup_manual_trigger()
+        # self.setup_manual_trigger()
 
     def trigger(self):
         if self._staged != Staged.yes:
@@ -342,6 +333,12 @@ class Eiger1M_BL172(TriggerTimeBL172, DetectorBase):
     stats4 = ADComponent(StatsPlugin, "Stats4:", kind="normal")
     stats5 = ADComponent(StatsPlugin, "Stats5:", kind="normal")
 
+    file_writer_enable = Component(EpicsSignal, "FWEnable")
+    file_compression = Component(EpicsSignal, "FWCompression")
+    num_images_per_file = Component(EpicsSignal, "FWNImagesPerFile")
+    file_name_pattern = Component(EpicsSignal, "cam1:FWNamePattern")
+    save_files = Component(EpicsSignal, "SaveFiles")
+
     def __init__(
         self,
         *args,
@@ -368,7 +365,7 @@ class Eiger1M_BL172(TriggerTimeBL172, DetectorBase):
         self.cam.manual_trigger.set("Disable").wait(timeout=10)
         self.cam.num_triggers.set(int(1e2)).wait(timeout=10)   # Y.H. int(1e9) is too big
         self.cam.trigger_mode.set("Continuous").wait(timeout=10) # APS uses Continuous
- #       self.cam.trigger_mode.set("Internal Series").wait(timeout=10)  # Y.H.
+     #    self.cam.trigger_mode.set("Internal Series").wait(timeout=10)  # Y.H.
         self.preset_monitor.set(time).wait(timeout=10)
         self.cam.acquire.set(1).wait(timeout=10)
 
@@ -390,8 +387,8 @@ class Eiger1M_BL172(TriggerTimeBL172, DetectorBase):
     def default_settings(self):
         self.cam.num_triggers.put(1)
         self.cam.manual_trigger.put("Disable")
-        self.cam.trigger_mode.put("Internal Enable")     # APS use Internal Enable
-#        self.cam.trigger_mode.put("Internal Series")     # Y.H.
+#        self.cam.trigger_mode.put("Internal Enable")     # APS use Internal Enable
+        self.cam.trigger_mode.put("Internal Series")     # Y.H.
         self.cam.acquire.put(0)
 
         self.hdf1.file_template.put(self.hdf1_name_format)
@@ -402,7 +399,7 @@ class Eiger1M_BL172(TriggerTimeBL172, DetectorBase):
         self.hdf1.stage_sigs["num_capture"] = 0
         self.hdf1.stage_sigs["capture"] = 1
 
-        self.setup_manual_trigger()
+        # self.setup_manual_trigger()
         self.save_images_off()
         self.plot_stats1()
 
