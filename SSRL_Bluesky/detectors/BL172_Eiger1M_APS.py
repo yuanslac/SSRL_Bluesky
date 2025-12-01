@@ -363,13 +363,26 @@ class Eiger1M_BL172(TriggerTimeBL172, DetectorBase):
         """Start detector in alignment mode"""
         self.save_images_off()
         self.cam.manual_trigger.set("Disable").wait(timeout=10)
-        self.cam.num_triggers.set(int(1e2)).wait(timeout=10)   # Y.H. int(1e9) is too big
-        self.cam.trigger_mode.set("Continuous").wait(timeout=10) # APS uses Continuous
-     #    self.cam.trigger_mode.set("Internal Series").wait(timeout=10)  # Y.H.
+        self.cam.trigger_mode.set("Internal Series").wait(timeout=10) # VT
+        self.cam.num_images.put(int(6e5))      # VT
+        # self.cam.num_triggers.set(int(1e5)).wait(timeout=10)  # VT
+        # self.cam.trigger_mode.set("Continuous").wait(timeout=10) # VT
         self.preset_monitor.set(time).wait(timeout=10)
+        self.cam.acquire_period.set(time).wait(timeout=10)
         self.cam.acquire.set(1).wait(timeout=10)
 
+#    def align_on(self, time=0.1):
+#        """Start detector in alignment mode"""
+#        self.save_images_off()
+#        self.cam.manual_trigger.set("Disable").wait(timeout=10)
+#        self.cam.num_triggers.set(int(1e2)).wait(timeout=10)   # Y.H. int(1e9) is too big
+#        self.cam.trigger_mode.set("Continuous").wait(timeout=10) # APS uses Continuous
+#     #    self.cam.trigger_mode.set("Internal Series").wait(timeout=10)  # Y.H.
+#        self.preset_monitor.set(time).wait(timeout=10)
+#        self.cam.acquire.set(1).wait(timeout=10)
+
     def align_off(self):
+        self.cam.num_images.put(1)      # VT
         self.cam.acquire.set(0).wait(timeout=10)
 
     def save_images_on(self):
